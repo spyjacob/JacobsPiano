@@ -46,6 +46,9 @@ flowchart LR
 | `←` `→` | Slide your hands along the piano |
 | `1` | Loop your bass line (with a speed slider) |
 | `Esc` | Back to the first note |
+| `Cmd+Z` | Undo |
+
+Changed your mind about a note? **✕** removes it, and **+** between two notes adds one right there.
 
 ## Run it
 

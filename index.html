@@ -22,13 +22,18 @@ label{color:var(--dim);display:flex;align-items:center;gap:8px}
 #speedv{width:44px;color:var(--text);font-variant-numeric:tabular-nums}
 #status{padding:10px 18px;min-height:42px;color:var(--dim)}
 #status b{color:var(--text)}
-#cols{flex:1;min-height:0;display:flex;gap:10px;overflow-x:auto;padding:0 18px 12px}
+#cols{flex:1;min-height:0;display:flex;gap:3px;overflow-x:auto;padding:0 18px 12px}
 .col{flex:0 0 190px;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:10px;min-height:0}
 .col.now{border-color:var(--bass);box-shadow:0 0 0 1px var(--bass)}
 .head{padding:9px 11px;border-bottom:1px solid var(--line)}
 .head .top{display:flex;justify-content:space-between;align-items:center}
 .head .n{font-size:22px;font-weight:700;color:var(--bass)}
-.head .x{border:0;background:none;color:var(--dim);padding:2px 6px;font-size:13px}
+.x{border:0;background:none;color:var(--dim);padding:2px 7px;font-size:15px;line-height:1.2}
+.x:hover{color:var(--text)}
+.plus{flex:0 0 22px;padding:0;border:0;background:none;color:var(--dim);font-size:19px;border-radius:6px}
+.plus:hover:not(:disabled){background:var(--panel);color:var(--bass)}
+.slot{flex:0 0 150px;border:2px dashed var(--bass);border-radius:10px;padding:10px;color:var(--text)}
+.slot .x{float:right}
 .head .sel{font-weight:600}.head .sel{display:flex;align-items:center;margin-top:4px}.head .keys.ck{color:var(--chord);border-color:var(--chord)}.head .keys.on{background:var(--bass);border-color:var(--bass);color:#201008}.head .keys.ck.on{background:var(--chord);color:#0c1c28}
 .head .auto{color:var(--dim);font-weight:400}
 .back{font-size:13px;color:var(--yellow);margin-top:4px}
@@ -58,6 +63,7 @@ label{color:var(--dim);display:flex;align-items:center;gap:8px}
 <label>Loop speed <input id="speed" type="range" min="40" max="200" value="100"><span id="speedv">100%</span></label>
 <button id="top">Back to first note<kbd>Esc</kbd></button>
 <button id="clear">Clear picks</button>
+<button id="undo">Undo<kbd>⌘Z</kbd></button>
 <label>Move keys <button id="od" aria-label="Move one key left">◀<kbd>←</kbd></button><span id="range"></span><button id="ou" aria-label="Move one key right">▶<kbd>→</kbd></button></label>
 </header>
 <div id="status" role="status"></div>
@@ -258,7 +264,7 @@ function start(m,vel){
 
 // ---------- State ----------
 const $=id=>document.getElementById(id);
-const S={events:[],steps:[],picks:[],step:-1,rec:false,t0:0,pos:0,cols:[],loop:null};
+const S={events:[],steps:[],picks:[],step:-1,rec:false,t0:0,pos:0,cols:[],loop:null,ins:null};
 try{const o=JSON.parse(localStorage.basslinepiano);if(o&&o.steps.length)Object.assign(S,{events:o.events,steps:o.steps,picks:o.picks});if(o&&o.pos>0)S.pos=Math.min(18,o.pos);}catch(e){}
 const save=()=>{try{localStorage.basslinepiano=JSON.stringify({events:S.events,steps:S.steps,picks:S.picks,pos:S.pos});}catch(e){}};
 // Home row = 11 white keys. Each key on the row above sits between two of them and plays the
@@ -298,6 +304,30 @@ function mapKeys(){
  keymap={};WHITE.forEach((c,i)=>keymap[c]=WN[S.pos+i]);
  BLACK.forEach((c,i)=>{const m=i?WN[S.pos+i-1]+1:WN[S.pos]-1;if(isBlack(m)&&m>=LOW&&m<=HIGH)keymap[c]=m;});
 }
+// ---------- Editing the line ----------
+const past=[];
+const remember=()=>{past.push(JSON.stringify({events:S.events,steps:S.steps,picks:S.picks}));if(past.length>100)past.shift();};
+function undo(){
+ if(S.rec)return;
+ if(S.ins!==null){S.ins=null;return render();}
+ if(!past.length)return;
+ stopLoop();chordOff();Object.assign(S,JSON.parse(past.pop()));S.step=-1;save();render();
+}
+function usualGap(){const E=S.events,g=E.slice(1).map((e,i)=>e.t-E[i].t).sort((a,b)=>a-b);return g.length?g[g.length>>1]:1000;}
+const stepStart=i=>S.events.find(e=>e.step==i)?.t;
+function removeNote(i){
+ remember();stopLoop();chordOff();S.ins=null;
+ // close the gap so the loop stays tight
+ const a=stepStart(i),b=stepStart(i+1),cut=a===undefined||b===undefined?0:b-a;
+ S.events=S.events.filter(e=>e.step!=i).map(e=>e.step>i?{...e,step:e.step-1,t:e.t-cut}:e);
+ S.steps.splice(i,1);S.picks.splice(i,1);S.step=-1;save();render();
+}
+function insertNote(i,m){
+ remember();const gap=usualGap(),E=S.events,t=i<S.steps.length?stepStart(i):E.length?E[E.length-1].t+gap:0;
+ S.events=[...E.filter(e=>e.step<i),{m,t,d:gap*.85,step:i},...E.filter(e=>e.step>=i).map(e=>({...e,step:e.step+1,t:e.t+gap}))];
+ S.steps.splice(i,0,m);S.picks.splice(i,0,null);S.ins=null;save();render();setStep(i);
+}
+function askInsert(i){stopLoop();chordOff();S.ins=i;render();document.querySelector('.slot')?.scrollIntoView({block:'nearest',inline:'nearest'});}
 const lit={bass:new Map(),chord:new Map()};
 function light(kind,m,on){const c=lit[kind];c.set(m,Math.max(0,(c.get(m)||0)+(on?1:-1)));const el=$('k'+m);if(el)el.classList.toggle(kind,c.get(m)>0);
  if(kind=='bass')document.querySelectorAll(`[data-bass="${m}"]`).forEach(e=>e.classList.toggle('on',c.get(m)>0));}
@@ -325,13 +355,16 @@ function bassOn(m){
   if(!S.events.length)S.t0=t;
   if(S.steps[S.steps.length-1]!==m)S.steps.push(m);
   ev={m,t:t-S.t0,d:200,step:S.steps.length-1};S.events.push(ev);render();
- }else if(S.steps.length&&!S.loop&&!above)setStep(follow(S.steps,S.step,m));
+ }else if(S.ins!==null)insertNote(S.ins,m);
+ else if(S.steps.length&&!S.loop&&!above)setStep(follow(S.steps,S.step,m));
  return()=>{stop();light('bass',m,false);if(ev){ev.d=performance.now()-t;save();}};
 }
 function toggleRec(){
  audio();stopLoop();chordOff();
+ S.ins=null;
  if(!S.rec){S.prev={events:S.events,steps:S.steps,picks:S.picks};S.rec=true;S.events=[];S.steps=[];S.picks=[];}
- else{S.rec=false;if(!S.steps.length)Object.assign(S,S.prev);else S.picks=S.steps.map(()=>null);save();}
+ else{S.rec=false;if(!S.steps.length)Object.assign(S,S.prev);
+  else{if(S.prev.steps.length)past.push(JSON.stringify(S.prev));S.picks=S.steps.map(()=>null);}save();}
  S.step=-1;render();
 }
 // ---------- Loop playback of the recorded bass ----------
@@ -339,8 +372,8 @@ function stopLoop(){if(!S.loop)return;clearTimeout(S.loop.id);S.loop.offs.forEac
 function toggleLoop(){
  if(S.loop)return stopLoop();
  if(!S.events.length||S.rec)return;
- audio();const E=S.events,gaps=E.slice(1).map((e,i)=>e.t-E[i].t).sort((a,b)=>a-b);
- const tail=gaps.length?gaps[gaps.length>>1]:1000,L=S.loop={offs:new Set(),id:0};$('loop').classList.add('on');
+ if(S.ins!==null){S.ins=null;render();}
+ audio();const E=S.events,tail=usualGap(),L=S.loop={offs:new Set(),id:0};$('loop').classList.add('on');
  let i=0,due=performance.now()+60;
  const sp=()=>$('speed').value/100;
  (function wait(){L.id=setTimeout(()=>{
@@ -358,6 +391,7 @@ function render(){
  S.cols=S.steps.length&&!S.rec?analyze(S.steps,S.picks):[];
  $('rec').className=S.rec?'on':'';$('rec').innerHTML=(S.rec?'Lock it in':S.steps.length?'Record new bass':'Record bass')+'<kbd>Enter</kbd>';
  for(const id of['loop','top','clear'])$(id).disabled=!S.cols.length;
+ $('undo').disabled=S.rec||(!past.length&&S.ins===null);
  const box=$('cols'),tops=[...box.querySelectorAll('.cards')].map(e=>e.scrollTop),left=box.scrollLeft;
  if(S.rec){
   $('status').innerHTML='<b>Recording.</b> Play your bass notes, then press Enter to lock it in.';
@@ -369,26 +403,26 @@ function render(){
   box.innerHTML='<div id="empty"><ol><li>Press <b>Enter</b> and play a bass line on the <b>A S D F</b> row (black keys are on the row above, and <b>←</b> <b>→</b> slide your hands along the piano).</li><li>Press <b>Enter</b> again to lock it in, then pick a chord for each note. Green fits, yellow is tense.</li><li>Play your bass at any speed and hit <b>Space</b> for the right-hand chord.</li></ol></div>';return;
  }
  $('status').innerHTML=`Sounds like <b>${keyName(S.cols[S.cols.length-1].key)}</b>. Click cards to pick chords, then play your bass and hit <b>Space</b> for its chord, or any <b>blue key</b> for that chord. Hold to sustain.`;
+ if(S.ins!==null)$('status').innerHTML='<b>Adding a note.</b> Press the bass key you want here, or Esc to cancel.';
  const ck=mapChords();
+ const gapAt=i=>S.ins===i?'<div class="slot"><button class="x" data-cancel aria-label="Cancel">✕</button>Press a bass key</div>':`<button class="plus" data-ins="${i}" title="Add a bass note here" aria-label="Add a bass note here">+</button>`;
  box.innerHTML=S.cols.map((c,i)=>{
   const p=S.cols[i-1],off=p&&!p.sel.green,ways=c.cards.filter(x=>x.res).length;
   const nm=esc(chordName(c.sel.c,c.key));
-  return`<section class="col${i==S.step?' now':''}"><div class="head"><div class="top"><span class="n">${nameIn(c.sel.c,mod(c.bass),c.key)}</span>${bassKeys(c.bass)}${S.cols.length>1?`<button class="x" data-x="${i}" title="Don't give this note its own chord">skip</button>`:''}</div>
+  return`<section class="col${i==S.step?' now':''}"><div class="head"><div class="top"><span class="n">${nameIn(c.sel.c,mod(c.bass),c.key)}</span>${bassKeys(c.bass)}<button class="x" data-x="${i}" title="Remove this note" aria-label="Remove this note">✕</button></div>
   <div class="sel">${c.picked?`<span>${nm}</span>`:`<span class="auto">suggested: ${nm}</span>`}<span class="caps">${ck[i].map(k=>`<span class="keys ck" data-ck="${k}" title="Plays this chord${lowKeys.has(k)?', lower voicing':''}">${esc(cap(k))}</span>`).join('')}</span></div>${off?`<div class="back">${esc(chordName(p.sel.c,p.key))} went off course. ${ways?`${ways} way${ways>1?'s':''} back below.`:'No clean way back on this note.'}</div>`:''}</div>
-  <div class="cards">${c.cards.map(x=>`<button class="card ${x.green?'g':'y'}${c.picked&&x==c.sel?' picked':''}" data-i="${i}" data-id="${x.c.id}"><span class="nm">${esc(chordName(x.c,c.key))}<span class="tag">${x.res?'resolves':x.green?'fits':'tense'}</span></span><small>${noteNames(x.c,c.key).join(' ')}</small><small>${esc(x.why)}</small>${x.back&&x.back.length?`<small>way back: ${esc(x.back.join(' or '))}</small>`:''}</button>`).join('')}</div></section>`;}).join('');
+  <div class="cards">${c.cards.map(x=>`<button class="card ${x.green?'g':'y'}${c.picked&&x==c.sel?' picked':''}" data-i="${i}" data-id="${x.c.id}"><span class="nm">${esc(chordName(x.c,c.key))}<span class="tag">${x.res?'resolves':x.green?'fits':'tense'}</span></span><small>${noteNames(x.c,c.key).join(' ')}</small><small>${esc(x.why)}</small>${x.back&&x.back.length?`<small>way back: ${esc(x.back.join(' or '))}</small>`:''}</button>`).join('')}</div></section>`;}).map((x,i)=>gapAt(i)+x).join('')+gapAt(S.cols.length);
  [...box.querySelectorAll('.cards')].forEach((e,i)=>e.scrollTop=tops[i]||0);box.scrollLeft=left;
 }
 let preview=0;
 $('cols').onclick=e=>{
  const x=e.target.closest('[data-x]'),c=e.target.closest('.card');
- if(x){ // fold this note into the one before it
-  stopLoop();const i=+x.dataset.x;
-  if(i==0)S.events=S.events.filter(v=>v.step>0);
-  S.events.forEach(v=>{if(v.step>=i&&v.step>0)v.step--;});
-  const t=S.events.length?S.events[0].t:0;S.events.forEach(v=>v.t-=t);
-  S.steps.splice(i,1);S.picks.splice(i,1);S.step=-1;save();render();
- }else if(c){
-  const i=+c.dataset.i;S.picks[i]=c.dataset.id;save();render();
+ const p=e.target.closest('[data-ins]');
+ if(p)askInsert(+p.dataset.ins);
+ else if(e.target.closest('[data-cancel]')){S.ins=null;render();}
+ else if(x)removeNote(+x.dataset.x);
+ else if(c){
+  const i=+c.dataset.i;if(S.picks[i]!=c.dataset.id)remember();S.picks[i]=c.dataset.id;save();render();
   if(!S.loop){ // hear it
    setStep(i);chordOn(i);const mine=chord,off=start(S.steps[i],.55);clearTimeout(preview);
    setTimeout(()=>off(),900);preview=setTimeout(()=>{if(chord==mine)chordOff();},900);
@@ -398,7 +432,8 @@ $('cols').onclick=e=>{
 };
 $('rec').onclick=toggleRec;$('loop').onclick=toggleLoop;
 $('top').onclick=()=>setStep(-1);
-$('clear').onclick=()=>{S.picks=S.steps.map(()=>null);save();render();};
+$('undo').onclick=undo;
+$('clear').onclick=()=>{if(S.picks.some(Boolean))remember();S.picks=S.steps.map(()=>null);save();render();};
 $('speed').oninput=e=>{$('speedv').textContent=e.target.value+'%';};
 const slide=d=>{S.pos=Math.max(0,Math.min(WN.length-WHITE.length,S.pos+d));save();labels();render();};
 $('od').onclick=()=>slide(-1);$('ou').onclick=()=>slide(1);
@@ -426,6 +461,7 @@ addEventListener('pointerup',()=>{mouse&&mouse();mouse=null;});
 // computer keys
 const held=new Map();
 addEventListener('keydown',e=>{
+ if((e.metaKey||e.ctrlKey)&&!e.shiftKey&&!e.altKey&&e.code=='KeyZ'){e.preventDefault();undo();return;}
  if(e.metaKey||e.ctrlKey||e.altKey)return;
  if(e.code=='Space'){e.preventDefault();if(!e.repeat)trigger();return;}
  if(WHITE.includes(e.code)||BLACK.includes(e.code)){
@@ -435,7 +471,7 @@ addEventListener('keydown',e=>{
  if(UNDER.includes(e.code)){e.preventDefault();if(!e.repeat&&!S.rec&&e.code in chordKeys)chordOn(chordKeys[e.code],e.code);return;}
  if(e.code=='ArrowLeft'||e.code=='ArrowRight'){if(e.target.id!='speed'){e.preventDefault();slide(e.code=='ArrowLeft'?-1:1);}return;}
  if(e.repeat||(e.code=='Enter'&&e.target.closest&&e.target.closest('button')))return;
- ({Enter:toggleRec,Digit1:toggleLoop,Escape:()=>S.cols.length&&setStep(-1)}[e.code]||(()=>{}))();
+ ({Enter:toggleRec,Digit1:toggleLoop,Escape:()=>{if(S.ins!==null){S.ins=null;render();}else if(S.cols.length)setStep(-1);}}[e.code]||(()=>{}))();
 });
 addEventListener('keyup',e=>{
  if(e.code=='Space')e.preventDefault();
