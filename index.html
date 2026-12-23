@@ -307,7 +307,9 @@ let chord=null,lastPress=-1e9;
 function voicings(){let p=null;return S.cols.map(c=>p=voice(c.sel.c,p));}
 function chordOff(){if(!chord)return;document.querySelectorAll('.ck.on').forEach(e=>e.classList.remove('on'));chord.stops.forEach(f=>f(.18));chord.notes.forEach(m=>light('chord',m,false));chord=null;}
 function chordOn(i,by){chordOff();const v=voicings()[i],notes=lowKeys.has(by)?lower(v):v;
- const cks=[...(document.querySelectorAll('.col')[i]?.querySelectorAll('.ck')||[])];(cks.find(e=>e.dataset.ck==by)||cks[cks.length-1])?.classList.add('on');
+ const cks=[...(document.querySelectorAll('.col')[i]?.querySelectorAll('.ck')||[])];const hit=(cks.find(e=>e.dataset.ck==by)||cks[cks.length-1])?.dataset.ck;
+ // repeated notes with the same chord share a key, so fill it in every column that shows it
+ document.querySelectorAll('.ck').forEach(e=>e.classList.toggle('on',e.dataset.ck==hit));
  chord={i,by,notes,stops:notes.map(m=>start(m,.34))};notes.forEach(m=>light('chord',m,true));}
 function trigger(){if(!S.cols.length||S.rec)return;lastPress=performance.now();if(S.step<0)setStep(0);chordOn(S.step,'Space');}
 function setStep(i){
