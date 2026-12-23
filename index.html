@@ -23,7 +23,6 @@ label{color:var(--dim);display:flex;align-items:center;gap:8px}
 #gear[aria-expanded=true]{border-color:var(--chord)}
 #panel{position:fixed;top:58px;right:18px;width:330px;max-height:calc(100vh - 76px);overflow-y:auto;z-index:10;background:var(--panel);border:1px solid var(--dim);border-radius:10px;padding:4px 16px 16px;box-shadow:0 10px 30px #0009}
 #panel h2{font-size:15px;margin:14px 0 8px}
-#panel p{color:var(--dim);font-size:13px;margin:4px 0 10px}
 #reset{margin-top:12px}
 .row{display:grid;grid-template-columns:82px 1fr 64px;margin:8px 0}
 .row input{width:100%;margin:0}
@@ -93,11 +92,10 @@ label{color:var(--dim);display:flex;align-items:center;gap:8px}
 <section id="panel" aria-label="Settings" hidden>
  <h2>Tempo</h2>
  <label class="row">Speed<input data-set="bpm" type="range" min="40" max="220"><output></output></label>
- <p>One speed for the loop, repeating bass and arpeggio.</p>
- <button id="loop">Loop my bass<kbd>1</kbd></button>
- <h2>When I hold a bass key<kbd>3</kbd></h2>
+ <button id="loop">Loop my bass</button>
+ <h2>When I hold a bass key</h2>
  <div class="seg" id="rep" role="group" aria-label="Held bass"><button data-rep="0">Play once</button><button data-rep="1">Repeat on the beat</button></div>
- <h2>When I hold a chord key<kbd>2</kbd></h2>
+ <h2>When I hold a chord key</h2>
  <div class="seg" id="arp" role="group" aria-label="Arpeggio pattern"><button data-arp="off">Chord</button><button data-arp="up">Arp up</button><button data-arp="down">Down</button><button data-arp="updown">Up + down</button></div>
  <h2>Sound</h2>
  <label class="row">Bass level<input data-set="bass" type="range" min="0" max="150"><output></output></label>
@@ -298,7 +296,7 @@ function audio(){
  buses={bass:ctx.createGain(),chord:ctx.createGain(),tone:inp.tone};buses.bass.connect(inp);buses.chord.connect(inp);applySound(0);
 }
 // ---------- Settings ----------
-const DEFAULTS={bpm:100,rep:0,bass:100,chord:100,sustain:20,tone:50,arp:'off',lastArp:'up'};
+const DEFAULTS={bpm:100,rep:0,bass:100,chord:100,sustain:20,tone:50,arp:'off'};
 const SET={...DEFAULTS};
 let savedBpm=false;
 try{const o=JSON.parse(localStorage.basslinepianosettings||'{}');savedBpm='bpm'in o;for(const k in DEFAULTS)if(k in o)SET[k]=o[k];}catch(e){}
@@ -539,7 +537,7 @@ function showSettings(){
  document.querySelectorAll('[data-rep]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.rep==SET.rep));
 }
 function changed(){applySound();showSettings();try{localStorage.basslinepianosettings=JSON.stringify(SET);}catch(e){}}
-function setArp(a){if(a!='off')SET.lastArp=a;SET.arp=a;changed();}
+function setArp(a){SET.arp=a;changed();}
 const openPanel=on=>{$('panel').hidden=!on;$('gear').setAttribute('aria-expanded',on);};
 $('gear').onclick=()=>openPanel($('panel').hidden);
 $('panel').oninput=e=>{const k=e.target.dataset.set;if(k){if(k=='bpm')setBpm(+e.target.value);else SET[k]=+e.target.value;changed();}};
@@ -587,7 +585,7 @@ addEventListener('keydown',e=>{
  if(UNDER.includes(e.code)){e.preventDefault();if(!e.repeat&&!S.rec&&e.code in chordKeys)chordOn(chordKeys[e.code],e.code);return;}
  if(e.code=='ArrowLeft'||e.code=='ArrowRight'){if(e.target.type!='range'){e.preventDefault();slide(e.code=='ArrowLeft'?-1:1);}return;}
  if(e.repeat||(e.code=='Enter'&&e.target.closest&&e.target.closest('button')))return;
- ({Enter:toggleRec,Digit1:toggleLoop,Digit2:()=>setArp(SET.arp=='off'?SET.lastArp:'off'),Digit3:()=>setRep(SET.rep?0:1),Escape:()=>{if(!$('panel').hidden)openPanel(false);else if(S.ins!==null){S.ins=null;render();}else if(S.cols.length)setStep(-1);}}[e.code]||(()=>{}))();
+ ({Enter:toggleRec,Escape:()=>{if(!$('panel').hidden)openPanel(false);else if(S.ins!==null){S.ins=null;render();}else if(S.cols.length)setStep(-1);}}[e.code]||(()=>{}))();
 });
 addEventListener('keyup',e=>{
  if(e.code=='Space')e.preventDefault();
