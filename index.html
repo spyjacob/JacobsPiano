@@ -29,7 +29,7 @@ label{color:var(--dim);display:flex;align-items:center;gap:8px}
 .head .top{display:flex;justify-content:space-between;align-items:center}
 .head .n{font-size:22px;font-weight:700;color:var(--bass)}
 .head .x{border:0;background:none;color:var(--dim);padding:2px 6px;font-size:13px}
-.head .sel{font-weight:600}.head .sel{display:flex;align-items:center;margin-top:4px}.head .keys.ck{color:var(--chord);border-color:var(--chord)}.head .keys.on{background:var(--bass);border-color:var(--bass);color:#201008}.ring .keys.ck{background:var(--chord);color:#0c1c28}
+.head .sel{font-weight:600}.head .sel{display:flex;align-items:center;margin-top:4px}.head .keys.ck{color:var(--chord);border-color:var(--chord)}.head .keys.on{background:var(--bass);border-color:var(--bass);color:#201008}.head .keys.ck.on{background:var(--chord);color:#0c1c28}
 .head .auto{color:var(--dim);font-weight:400}
 .back{font-size:13px;color:var(--yellow);margin-top:4px}
 .cards{overflow-y:auto;padding:8px;display:flex;flex-direction:column;gap:6px}
@@ -199,6 +199,11 @@ function voice(c,prev){
  }
  return best;
 }
+// Lower voicing of the same chord: drop the top note an octave (one inversion down), twice if there's room
+function lower(v){
+ const drop=x=>[x[x.length-1]-12,...x.slice(0,-1)],a=drop(v),b=drop(a);
+ return b[0]>=52?b:a;
+}
 // Where are we in the line after this bass note? Unknown notes count as passing notes.
 function follow(basses,step,midi){
  const n=basses.length,p=mod(midi),at=i=>mod(basses[i])==p;
@@ -272,6 +277,7 @@ function bassKeys(m){
 const UNDER=['KeyZ','KeyX','KeyC','KeyV','KeyB','KeyN','KeyM','Comma','Period','Slash'];
 const underOf=c=>Math.min(9,WHITE.includes(c)?WHITE.indexOf(c):Math.max(0,BLACK.indexOf(c)-1));
 let chordKeys={}; // code -> column
+let lowKeys=new Set(); // when a chord has two keys, the left one plays it lower
 function mapChords(){
  chordKeys={};const caps=S.cols.map(()=>[]),twin=new Map(),own=[];
  // the same bass note with the same chord shares one key
@@ -284,6 +290,7 @@ function mapChords(){
  own.forEach((_,j)=>{if(empty(j))[...UNDER.keys()].sort((a,b)=>Math.abs(a-spots[j][0])-Math.abs(b-spots[j][0])).some(u=>give(j,u));}); // or nearest free
  own.forEach((_,j)=>give(j,spots[j][1]));                       // spare letters: second key for the higher one
  caps.forEach(c=>c.sort((a,b)=>UNDER.indexOf(a)-UNDER.indexOf(b)));
+ lowKeys=new Set(caps.filter(c=>c.length==2).map(c=>c[0]));
  return caps;
 }
 let keymap={};
@@ -298,8 +305,10 @@ function light(kind,m,on){const c=lit[kind];c.set(m,Math.max(0,(c.get(m)||0)+(on
 // ---------- Playing ----------
 let chord=null,lastPress=-1e9;
 function voicings(){let p=null;return S.cols.map(c=>p=voice(c.sel.c,p));}
-function chordOff(){if(!chord)return;document.querySelectorAll('.col.ring').forEach(e=>e.classList.remove('ring'));chord.stops.forEach(f=>f(.18));chord.notes.forEach(m=>light('chord',m,false));chord=null;}
-function chordOn(i,by){chordOff();const notes=voicings()[i];document.querySelectorAll('.col')[i]?.classList.add('ring');chord={i,by,notes,stops:notes.map(m=>start(m,.34))};notes.forEach(m=>light('chord',m,true));}
+function chordOff(){if(!chord)return;document.querySelectorAll('.ck.on').forEach(e=>e.classList.remove('on'));chord.stops.forEach(f=>f(.18));chord.notes.forEach(m=>light('chord',m,false));chord=null;}
+function chordOn(i,by){chordOff();const v=voicings()[i],notes=lowKeys.has(by)?lower(v):v;
+ const cks=[...(document.querySelectorAll('.col')[i]?.querySelectorAll('.ck')||[])];(cks.find(e=>e.dataset.ck==by)||cks[cks.length-1])?.classList.add('on');
+ chord={i,by,notes,stops:notes.map(m=>start(m,.34))};notes.forEach(m=>light('chord',m,true));}
 function trigger(){if(!S.cols.length||S.rec)return;lastPress=performance.now();if(S.step<0)setStep(0);chordOn(S.step,'Space');}
 function setStep(i){
  S.step=i;[...document.querySelectorAll('.col')].forEach((e,j)=>e.classList.toggle('now',j==i));
@@ -363,7 +372,7 @@ function render(){
   const p=S.cols[i-1],off=p&&!p.sel.green,ways=c.cards.filter(x=>x.res).length;
   const nm=esc(chordName(c.sel.c,c.key));
   return`<section class="col${i==S.step?' now':''}"><div class="head"><div class="top"><span class="n">${nameIn(c.sel.c,mod(c.bass),c.key)}</span>${bassKeys(c.bass)}${S.cols.length>1?`<button class="x" data-x="${i}" title="Don't give this note its own chord">skip</button>`:''}</div>
-  <div class="sel">${c.picked?`<span>${nm}</span>`:`<span class="auto">suggested: ${nm}</span>`}<span class="caps">${ck[i].map(k=>`<span class="keys ck" title="Plays this chord">${esc(cap(k))}</span>`).join('')}</span></div>${off?`<div class="back">${esc(chordName(p.sel.c,p.key))} went off course. ${ways?`${ways} way${ways>1?'s':''} back below.`:'No clean way back on this note.'}</div>`:''}</div>
+  <div class="sel">${c.picked?`<span>${nm}</span>`:`<span class="auto">suggested: ${nm}</span>`}<span class="caps">${ck[i].map(k=>`<span class="keys ck" data-ck="${k}" title="Plays this chord${lowKeys.has(k)?', lower voicing':''}">${esc(cap(k))}</span>`).join('')}</span></div>${off?`<div class="back">${esc(chordName(p.sel.c,p.key))} went off course. ${ways?`${ways} way${ways>1?'s':''} back below.`:'No clean way back on this note.'}</div>`:''}</div>
   <div class="cards">${c.cards.map(x=>`<button class="card ${x.green?'g':'y'}${c.picked&&x==c.sel?' picked':''}" data-i="${i}" data-id="${x.c.id}"><span class="nm">${esc(chordName(x.c,c.key))}<span class="tag">${x.res?'resolves':x.green?'fits':'tense'}</span></span><small>${noteNames(x.c,c.key).join(' ')}</small><small>${esc(x.why)}</small>${x.back&&x.back.length?`<small>way back: ${esc(x.back.join(' or '))}</small>`:''}</button>`).join('')}</div></section>`;}).join('');
  [...box.querySelectorAll('.cards')].forEach((e,i)=>e.scrollTop=tops[i]||0);box.scrollLeft=left;
 }

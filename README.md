@@ -38,7 +38,7 @@ flowchart LR
 ```
 
 - **Space** plays the chord that goes with the bass note you're on.
-- **Bottom row** plays any chord you picked, over any bass note. The blue keycaps show which letter is which.
+- **Bottom row** plays any chord you picked, over any bass note. The blue keycaps show which letter is which. If a chord has two, the left one plays it lower.
 
 | Key | Does |
 |---|---|
