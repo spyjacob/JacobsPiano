@@ -44,7 +44,7 @@ label{color:var(--dim);display:flex;align-items:center;gap:8px}
 .plus:hover:not(:disabled){background:var(--bass);color:#201008}
 .slot{flex:1 1 0;min-width:0;max-width:150px;margin:22px 3px 0;border:2px dashed var(--bass);border-radius:10px;padding:8px;color:var(--text);overflow:hidden}
 .slot .x{float:right}
-.head .sel{font-weight:600}.head .sel{display:flex;align-items:center;margin-top:4px}.head .keys.ck{color:var(--chord);border-color:var(--chord)}.head .keys.on{background:var(--bass);border-color:var(--bass);color:#201008}.head .keys.ck.on{background:var(--chord);color:#0c1c28}
+.head .sel{font-weight:600}.head .sel{display:flex;align-items:center;margin-top:4px}.head .keys.ck{color:var(--chord);border-color:var(--chord)}.head .keys.on{background:var(--bass);border-color:var(--bass);color:#201008}.head .keys.ck.on{background:var(--chord);border-color:var(--chord);color:#0c1c28}
 .head .auto{color:var(--dim);font-weight:400}
 .cards{overflow-y:auto;padding:8px;display:flex;flex-direction:column;gap:6px}
 .card{text-align:left;padding:7px 9px;border-left-width:5px;flex:none}
@@ -81,9 +81,6 @@ label{color:var(--dim);display:flex;align-items:center;gap:8px}
 <body>
 <header>
 <button id="rec">Record bass<kbd>Enter</kbd></button>
-<button id="top">Back to first note<kbd>Esc</kbd></button>
-<button id="clear">Clear picks</button>
-<button id="undo">Undo<kbd>⌘Z</kbd></button>
 <label>Move keys <button id="od" aria-label="Move one key left">◀<kbd>←</kbd></button><span id="range"></span><button id="ou" aria-label="Move one key right">▶<kbd>→</kbd></button></label>
 <button id="gear" aria-expanded="false" aria-controls="panel">⚙ Settings</button>
 </header>
@@ -484,8 +481,7 @@ const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
 function render(){
  S.cols=S.steps.length&&!S.rec?analyze(S.steps,S.picks):[];
  $('rec').className=S.rec?'on':'';$('rec').innerHTML=(S.rec?'Lock it in':S.steps.length?'Record new bass':'Record bass')+'<kbd>Enter</kbd>';
- for(const id of['loop','top','clear'])$(id).disabled=!S.cols.length;
- $('undo').disabled=S.rec||(!past.length&&S.ins===null);
+ $('loop').disabled=!S.cols.length;
  const box=$('cols'),tops=[...box.querySelectorAll('.cards')].map(e=>e.scrollTop);
  if(S.rec){
   $('status').innerHTML='<b>Recording.</b> Play your bass notes, then press Enter to lock it in.';
@@ -524,9 +520,6 @@ $('cols').onclick=e=>{
  }
 };
 $('rec').onclick=toggleRec;$('loop').onclick=toggleLoop;
-$('top').onclick=()=>setStep(-1);
-$('undo').onclick=undo;
-$('clear').onclick=()=>{if(S.picks.some(Boolean))remember();S.picks=S.steps.map(()=>null);save();render();};
 const SHOW={bpm:v=>v+' BPM',bass:v=>v+'%',chord:v=>v+'%',sustain:v=>release().toFixed(release()<1?2:1)+' s',tone:v=>v==50?'Natural':v<50?'Darker':'Brighter'};
 function showSettings(){
  document.querySelectorAll('[data-set]').forEach(e=>{const k=e.dataset.set;e.value=SET[k];e.nextElementSibling.textContent=SHOW[k](SET[k]);});
@@ -582,7 +575,7 @@ addEventListener('keydown',e=>{
  if(UNDER.includes(e.code)){e.preventDefault();if(!e.repeat&&!S.rec&&e.code in chordKeys)chordOn(chordKeys[e.code],e.code);return;}
  if(e.code=='ArrowLeft'||e.code=='ArrowRight'){if(e.target.type!='range'){e.preventDefault();slide(e.code=='ArrowLeft'?-1:1);}return;}
  if(e.repeat||(e.code=='Enter'&&e.target.closest&&e.target.closest('button')))return;
- ({Enter:toggleRec,Escape:()=>{if(!$('panel').hidden)openPanel(false);else if(S.ins!==null){S.ins=null;render();}else if(S.cols.length)setStep(-1);}}[e.code]||(()=>{}))();
+ ({Enter:toggleRec,Escape:()=>{if(!$('panel').hidden)openPanel(false);else if(S.ins!==null){S.ins=null;render();}}}[e.code]||(()=>{}))();
 });
 addEventListener('keyup',e=>{
  if(e.code=='Space')e.preventDefault();

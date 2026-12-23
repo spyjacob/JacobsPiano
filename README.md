@@ -44,7 +44,6 @@ flowchart LR
 |---|---|
 | `Enter` | Record bass, press again to lock it in |
 | `←` `→` | Slide your hands along the piano |
-| `Esc` | Back to the first note |
 | `Cmd+Z` | Undo |
 
 Changed your mind about a note? **✕** removes it, and **+** between two notes adds one right there.
