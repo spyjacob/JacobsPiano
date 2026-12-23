@@ -44,11 +44,14 @@ flowchart LR
 |---|---|
 | `Enter` | Record bass, press again to lock it in |
 | `←` `→` | Slide your hands along the piano |
-| `1` | Loop your bass line (with a speed slider) |
+| `1` | Loop your bass line |
+| `2` | Arpeggio on or off (hold a chord to hear it) |
 | `Esc` | Back to the first note |
 | `Cmd+Z` | Undo |
 
 Changed your mind about a note? **✕** removes it, and **+** between two notes adds one right there.
+
+**Settings** (top right) has loop speed, bass and chord levels, sustain, tone, and arpeggio pattern and speed.
 
 ## Run it
 
