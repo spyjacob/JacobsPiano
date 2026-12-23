@@ -46,7 +46,6 @@ label{color:var(--dim);display:flex;align-items:center;gap:8px}
 .slot .x{float:right}
 .head .sel{font-weight:600}.head .sel{display:flex;align-items:center;margin-top:4px}.head .keys.ck{color:var(--chord);border-color:var(--chord)}.head .keys.on{background:var(--bass);border-color:var(--bass);color:#201008}.head .keys.ck.on{background:var(--chord);color:#0c1c28}
 .head .auto{color:var(--dim);font-weight:400}
-.back{font-size:13px;color:var(--yellow);margin-top:4px}
 .cards{overflow-y:auto;padding:8px;display:flex;flex-direction:column;gap:6px}
 .card{text-align:left;padding:7px 9px;border-left-width:5px;flex:none}
 .card.g{background:var(--greenbg);border-color:#33694a;border-left-color:var(--green)}
@@ -57,18 +56,17 @@ label{color:var(--dim);display:flex;align-items:center;gap:8px}
 .head .keys{font:600 15px ui-monospace,Menlo,monospace;color:var(--dim);border:1px solid var(--dim);border-radius:5px;padding:1px 8px}
 .caps{display:flex;gap:5px;margin-left:10px;margin-right:auto}
 .card.picked{outline:2px solid var(--text);outline-offset:-1px}
-.short{display:none}
 .card .nm,.head .sel,.head .top{flex-wrap:wrap}
 /* more notes = thinner columns: text shrinks, then the small print goes (hover a card to read it) */
 @container (max-width:150px){
  .head{padding:6px 7px}.head .n{font-size:18px}.head .keys{font-size:12px;padding:0 5px}.caps{margin-left:5px;gap:3px}
- .head .sel{font-size:13px}.back{font-size:11px}.long{display:none}.short{display:inline}
+ .head .sel{font-size:13px}.long{display:none}
  .cards{padding:5px;gap:4px}.card{padding:5px 6px;border-left-width:4px}.card .nm{font-size:13px}.card small{font-size:10.5px}
  .card .tag{font-size:10px}.card .tag:not(.res){display:none}
 }
 @container (max-width:95px){
  .head{padding:4px 5px}.head .n{font-size:15px}.head .keys{font-size:10.5px;padding:0 3px;border-radius:4px}.caps{margin-left:3px;gap:2px}
- .head .x{padding:0 2px;font-size:11px}.head .sel{font-size:11px}.back{font-size:10px}
+ .head .x{padding:0 2px;font-size:11px}.head .sel{font-size:11px}
  .cards{padding:3px;gap:3px}.card{padding:4px;border-left-width:3px}.card .nm{font-size:11.5px;overflow-wrap:anywhere}.card small{display:none}
 }
 #empty{margin:auto;max-width:520px;color:var(--dim);font-size:17px}
@@ -503,10 +501,9 @@ function render(){
  const ck=mapChords();
  const gapAt=i=>S.ins===i?'<div class="slot"><button class="x" data-cancel aria-label="Cancel">✕</button>Press a bass key</div>':`<button class="plus" data-ins="${i}" title="Add a bass note here" aria-label="Add a bass note here">+</button>`;
  box.innerHTML=S.cols.map((c,i)=>{
-  const p=S.cols[i-1],off=p&&!p.sel.green,ways=c.cards.filter(x=>x.res).length;
   const nm=esc(chordName(c.sel.c,c.key));
   return`<section class="col${i==S.step?' now':''}"><div class="head"><div class="top"><span class="n">${nameIn(c.sel.c,mod(c.bass),c.key)}</span>${bassKeys(c.bass)}<button class="x" data-x="${i}" title="Remove this note" aria-label="Remove this note">✕</button></div>
-  <div class="sel">${c.picked?`<span>${nm}</span>`:`<span class="auto" title="Suggested"><span class="long">suggested: </span>${nm}</span>`}<span class="caps">${ck[i].map(k=>`<span class="keys ck" data-ck="${k}" title="Plays this chord${lowKeys.has(k)?', lower voicing':''}">${esc(cap(k))}</span>`).join('')}</span></div>${off?`<div class="back"><span class="long">${esc(chordName(p.sel.c,p.key))} went off course. ${ways?`${ways} way${ways>1?'s':''} back below.`:'No clean way back on this note.'}</span><span class="short">${ways?ways+' way'+(ways>1?'s':'')+' back':'off course'}</span></div>`:''}</div>
+  <div class="sel">${c.picked?`<span>${nm}</span>`:`<span class="auto" title="Suggested"><span class="long">suggested: </span>${nm}</span>`}<span class="caps">${ck[i].map(k=>`<span class="keys ck" data-ck="${k}" title="Plays this chord${lowKeys.has(k)?', lower voicing':''}">${esc(cap(k))}</span>`).join('')}</span></div></div>
   <div class="cards">${c.cards.map(x=>`<button class="card ${x.green?'g':'y'}${c.picked&&x==c.sel?' picked':''}" data-i="${i}" data-id="${x.c.id}" title="${esc([x.res?'Resolves':x.green?'Fits':'Tense',noteNames(x.c,c.key).join(' '),x.why,...(x.back&&x.back.length?['way back: '+x.back.join(' or ')]:[])].join('\n'))}"><span class="nm">${esc(chordName(x.c,c.key))}<span class="tag${x.res?' res':''}">${x.res?'resolves':x.green?'fits':'tense'}</span></span><small>${noteNames(x.c,c.key).join(' ')}</small><small>${esc(x.why)}</small>${x.back&&x.back.length?`<small>way back: ${esc(x.back.join(' or '))}</small>`:''}</button>`).join('')}</div></section>`;}).map((x,i)=>gapAt(i)+x).join('')+gapAt(S.cols.length);
  [...box.querySelectorAll('.cards')].forEach((e,i)=>e.scrollTop=tops[i]||0);
 }
